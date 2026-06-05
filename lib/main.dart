@@ -4,16 +4,24 @@ import 'firebase_options.dart';
 
 import 'screens/splash_screen.dart';
 import 'screens/auth/login_screen.dart';
-import 'screens/student/home_student_screen.dart';
-import 'screens/student/chat_screen.dart';
-import 'screens/parent/home_parent_screen.dart';
-import 'screens/student/profile_student_screen.dart';
-import 'screens/parent/link_student_screen.dart';
+import 'screens/patient/home_patient_screen.dart';
+import 'screens/patient/chat_therapist_screen.dart';
+import 'screens/patient/profile_patient_screen.dart';
+import 'screens/patient/diary_screen.dart';
+import 'screens/patient/exercises_screen.dart';
+import 'screens/patient/emotion_record_screen.dart';
+import 'screens/patient/appointments_patient_screen.dart';
+import 'screens/patient/resources_screen.dart';
+import 'screens/psychologist/patients_list_screen.dart';
+import 'screens/psychologist/appointments_screen.dart';
+import 'screens/psychologist/dashboard_psychologist_screen.dart';
+import 'screens/psychologist/patients_list_screen.dart';
+import 'screens/psychologist/appointments_screen.dart';
+import 'screens/psychologist/psychologist_profile_screen.dart';
+import 'screens/psychologist/alerts_screen.dart';
+import 'screens/psychologist/link_patient_screen.dart';
 import 'services/notification_service.dart';
-import 'screens/student/diary_screen.dart';
-import 'screens/student/progress_screen.dart';
-import 'screens/student/exercises_screen.dart';
-import 'screens/student/mood_survey_screen.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -58,17 +66,22 @@ class BridgeMindApp extends StatelessWidget {
       initialRoute: '/splash',
       routes: {
         '/splash': (context) => const SplashScreen(),
-        '/login-student': (context) => const LoginScreen(role: 'student'),
-        '/login-parent': (context) => const LoginScreen(role: 'parent'),
-        '/home-student': (context) => const HomeStudentScreen(),
-        '/chat': (context) => const ChatScreen(),
-        '/home-parent': (context) => HomeParentScreen(),
-        '/profile-student': (context) => ProfileStudentScreen(),
-        '/link-student': (context) => LinkStudentScreen(),
+        '/login-student': (context) => const LoginScreen(role: 'patient'),
+        '/login-parent': (context) => const LoginScreen(role: 'psychologist'),
+        '/home-patient': (context) => const HomePatientScreen(),
+        '/chat-therapist': (context) => const ChatTherapistScreen(),
+        '/profile-patient': (context) => const ProfilePatientScreen(),
         '/diary': (context) => const DiaryScreen(),
-        '/progress': (context) => const ProgressScreen(),
         '/exercises': (context) => const ExercisesScreen(),
-        '/survey': (context) => const SurveyScreen(),
+        '/emotion-record': (context) => const EmotionRecordScreen(),
+        '/appointments-patient': (context) => const AppointmentsPatientScreen(),
+        '/resources': (context) => const ResourcesScreen(),
+        '/dashboard-psychologist': (context) => const DashboardPsychologist(),
+        '/patients-list': (context) => const PatientsListScreen(),
+        '/appointments': (context) => const AppointmentsScreen(),
+        '/psychologist-profile': (context) => const PsychologistProfileScreen(),
+        '/psychologist-alerts': (context) => const PsychologistAlertsScreen(),
+        '/link-patient': (context) => const LinkPatientScreen(),
       },
     );
   }

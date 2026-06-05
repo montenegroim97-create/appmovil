@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.bridgemind.app.bridgemind"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "29.0.14206865"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
