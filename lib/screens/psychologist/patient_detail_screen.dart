@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../data/diagnosis_templates.dart';
 
 class PatientDetailScreen extends StatefulWidget {
   final String patientId;
@@ -37,32 +38,71 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
   }
 
   Future<void> _editDiagnosis(BuildContext context) async {
-    final controller = TextEditingController(
-      text: _patientData?['diagnosis'] as String? ?? '',
-    );
+    final currentDiagnosis = _patientData?['diagnosis'] as String? ?? '';
+    final customController = TextEditingController(text: currentDiagnosis);
+    String? selectedDiagnosis;
+    bool showCustom = false;
+
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Diagnóstico'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            hintText: 'Ej: Trastorno de ansiedad generalizada',
-            border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Diagnóstico'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: showCustom
+                ? TextField(
+                    controller: customController,
+                    maxLines: 4,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Escribe el diagnóstico...',
+                      border: OutlineInputBorder(),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ...diagnosisTemplates.map((t) => ActionChip(
+                          avatar: Icon(t.icon, size: 18),
+                          label: Text(t.name, style: const TextStyle(fontSize: 13)),
+                          onPressed: () {
+                            selectedDiagnosis = t.name;
+                            Navigator.pop(ctx, t.name);
+                          },
+                        )),
+                        ActionChip(
+                          avatar: const Icon(Icons.edit, size: 18),
+                          label: const Text('Personalizado', style: TextStyle(fontSize: 13)),
+                          onPressed: () {
+                            setDialogState(() => showCustom = true);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
           ),
+          actions: showCustom
+              ? [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancelar'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, customController.text),
+                    child: const Text('Guardar'),
+                  ),
+                ]
+              : [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancelar'),
+                  ),
+                ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
     if (result != null && mounted) {

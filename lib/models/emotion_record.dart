@@ -4,6 +4,7 @@ class EmotionRecord {
   static const String collection = 'emotion_records';
 
   static const String kPatientId = 'patientId';
+  static const String kPsychologistId = 'psychologistId';
   static const String kEmotion = 'emotion';
   static const String kIntensity = 'intensity';
   static const String kTrigger = 'trigger';
@@ -37,6 +38,7 @@ class EmotionRecord {
 
   final String id;
   final String patientId;
+  final String psychologistId;
   final String emotion;
   final int intensity;
   final String trigger;
@@ -47,6 +49,7 @@ class EmotionRecord {
   const EmotionRecord({
     required this.id,
     required this.patientId,
+    this.psychologistId = '',
     required this.emotion,
     this.intensity = 5,
     this.trigger = 'Sin causa aparente',
@@ -59,6 +62,7 @@ class EmotionRecord {
     return EmotionRecord(
       id: id,
       patientId: data[kPatientId] as String? ?? '',
+      psychologistId: data[kPsychologistId] as String? ?? '',
       emotion: data[kEmotion] as String? ?? '',
       intensity: data[kIntensity] as int? ?? 5,
       trigger: data[kTrigger] as String? ?? 'Sin causa aparente',
@@ -71,6 +75,7 @@ class EmotionRecord {
   Map<String, dynamic> toMap() {
     return {
       kPatientId: patientId,
+      kPsychologistId: psychologistId,
       kEmotion: emotion,
       kIntensity: intensity,
       kTrigger: trigger,
@@ -83,6 +88,7 @@ class EmotionRecord {
   EmotionRecord copyWith({
     String? id,
     String? patientId,
+    String? psychologistId,
     String? emotion,
     int? intensity,
     String? trigger,
@@ -93,6 +99,7 @@ class EmotionRecord {
     return EmotionRecord(
       id: id ?? this.id,
       patientId: patientId ?? this.patientId,
+      psychologistId: psychologistId ?? this.psychologistId,
       emotion: emotion ?? this.emotion,
       intensity: intensity ?? this.intensity,
       trigger: trigger ?? this.trigger,

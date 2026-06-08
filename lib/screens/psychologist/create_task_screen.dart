@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../data/activity_templates.dart';
 
 class CreateTaskScreen extends StatefulWidget {
   final String? initialPatientId;
@@ -74,7 +75,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   Future<void> _saveTask() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedPatientId == null) {
+    if (_selectedPatientId == null || _selectedPatientId!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Selecciona un paciente'),
@@ -142,6 +143,75 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     }
   }
 
+  void _pickTemplate() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        maxChildSize: 0.85,
+        expand: false,
+        builder: (ctx, scrollController) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+              child: Row(
+                children: [
+                  const Text('Plantillas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _dark)),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              child: Text('Selecciona una actividad predefinida', style: TextStyle(fontSize: 13, color: Color(0xFF888780))),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                itemCount: activityTemplates.length,
+                itemBuilder: (ctx, i) {
+                  final t = activityTemplates[i];
+                  final typeLabel = _types.firstWhere((x) => x['value'] == t.type, orElse: () => {'label': t.type})['label']!;
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: Text('$typeLabel · ${t.description.length > 60 ? '${t.description.substring(0, 60)}...' : t.description}', style: const TextStyle(fontSize: 12)),
+                      trailing: const Icon(Icons.add_circle_outline, color: _dark),
+                      onTap: () {
+                        setState(() {
+                          _titleController.text = t.title;
+                          _descriptionController.text = t.description;
+                          _selectedType = t.type;
+                          _selectedPreset = t.preset;
+                          _urlController.text = t.url ?? '';
+                          _requiresEvidence = t.evidence;
+                        });
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -182,6 +252,38 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     .where('role', isEqualTo: 'patient')
                     .snapshots(),
                 builder: (context, snapshot) {
+                  debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+                  debugPrint('Collection: users (task creation)');
+                  debugPrint('State: ${snapshot.connectionState}');
+                  debugPrint('HasError: ${snapshot.hasError}');
+                  debugPrint('Error: ${snapshot.error}');
+                  debugPrint('HasData: ${snapshot.hasData}');
+                  debugPrint('Docs: ${snapshot.data?.docs.length}');
+                  debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+                  debugPrint('================================');
+
+                  if (snapshot.hasError) {
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Error al cargar pacientes: ${snapshot.error}',
+                              style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
                   final patients = snapshot.data?.docs ?? [];
                   return DropdownButtonFormField<String>(
                     initialValue: _selectedPatientId,
@@ -208,6 +310,23 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     decoration: _inputDecoration(),
                   );
                 },
+              ),
+
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _pickTemplate,
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: const Text('Desde plantilla',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _dark,
+                    side: BorderSide(color: _sage.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
               ),
 
               const SizedBox(height: 20),
@@ -335,76 +454,67 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               ),
 
               const SizedBox(height: 20),
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text('Fecha límite',
-                            style: _labelStyle()),
-                        const SizedBox(height: 8),
-                        GestureDetector(
-                          onTap: _pickDate,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF5F4F0),
-                              borderRadius:
-                                  BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.calendar_today,
-                                    size: 16,
-                                    color: Color(0xFF888780)),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _dueDate != null
-                                      ? '${_dueDate!.day}/${_dueDate!.month}/${_dueDate!.year}'
-                                      : 'Seleccionar fecha',
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      color: _dueDate != null
-                                          ? _dark
-                                          : const Color(
-                                              0xFFB4B2A9)),
-                                ),
-                              ],
-                            ),
+                  Text('Fecha límite', style: _labelStyle()),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: _pickDate,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F4F0),
+                        borderRadius:
+                            BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today,
+                              size: 16,
+                              color: Color(0xFF888780)),
+                          const SizedBox(width: 8),
+                          Text(
+                            _dueDate != null
+                                ? '${_dueDate!.day}/${_dueDate!.month}/${_dueDate!.year}'
+                                : 'Seleccionar fecha',
+                            style: TextStyle(
+                                fontSize: 14,
+                                color: _dueDate != null
+                                    ? _dark
+                                    : const Color(
+                                        0xFFB4B2A9)),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text('Requerir evidencia',
-                            style: _labelStyle()),
-                        const SizedBox(height: 8),
-                        Container(
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F4F0),
-                            borderRadius:
-                                BorderRadius.circular(12),
-                          ),
-                          child: Center(
-                            child: Switch(
-                              value: _requiresEvidence,
-                              activeThumbColor: _sage,
-                              onChanged: (v) => setState(
-                                  () => _requiresEvidence = v),
-                            ),
-                          ),
-                        ),
-                      ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Requerir evidencia',
+                      style: _labelStyle()),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F4F0),
+                      borderRadius:
+                          BorderRadius.circular(12),
+                    ),
+                    child: Center(
+                      child: Switch(
+                        value: _requiresEvidence,
+                        activeThumbColor: _sage,
+                        onChanged: (v) => setState(
+                            () => _requiresEvidence = v),
+                      ),
                     ),
                   ),
                 ],

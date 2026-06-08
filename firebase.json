@@ -1,1 +1,29 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"bridgemind-af9a0","appId":"1:292459724148:android:b1e4c5bf15facf86c78021","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"bridgemind-af9a0","configurations":{"android":"1:292459724148:android:b1e4c5bf15facf86c78021","ios":"1:292459724148:ios:a9dde670dfbe11efc78021"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "bridgemind-e8d53",
+          "appId": "1:965309597597:android:6140c32332a437644a1174",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "bridgemind-e8d53",
+          "configurations": {
+            "android": "1:965309597597:android:6140c32332a437644a1174",
+            "ios": "1:965309597597:ios:d4120ebe81652c9e4a1174",
+            "macos": "1:965309597597:ios:d4120ebe81652c9e4a1174",
+            "web": "1:965309597597:web:98bbe8b5abe0e4824a1174",
+            "windows": "1:965309597597:web:80bec14dd9b365554a1174"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

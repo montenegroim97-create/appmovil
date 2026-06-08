@@ -17,23 +17,27 @@ class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
 
   static Future<void> initialize() async {
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-    await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+      await _messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
 
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      debugPrint('Mensaje recibido: ${message.notification?.title}');
-    });
+      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+        debugPrint('Mensaje recibido: ${message.notification?.title}');
+      });
 
-    await saveTokenToFirestore();
+      await saveTokenToFirestore();
 
-    _messaging.onTokenRefresh.listen((token) async {
-      await _saveToken(token);
-    });
+      _messaging.onTokenRefresh.listen((token) async {
+        await _saveToken(token);
+      });
+    } catch (e) {
+      debugPrint('Error initializing notifications: $e');
+    }
   }
 
   static Future<void> saveTokenToFirestore() async {
@@ -47,50 +51,22 @@ class NotificationService {
   static Future<void> _saveToken(String token) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .update({'fcmToken': token});
-    debugPrint('Token FCM guardado');
-  }
-
-  static Future<void> notifyParent({
-    required String studentId,
-    required String topic,
-    required String tip,
-  }) async {
     try {
-      final studentDoc = await FirebaseFirestore.instance
+      await FirebaseFirestore.instance
           .collection('users')
-          .doc(studentId)
-          .get();
-
-      final parentId = studentDoc.data()?['linkedParentId'] as String?;
-      if (parentId == null) return;
-
-      final parentDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(parentId)
-          .get();
-
-      final parentToken = parentDoc.data()?['fcmToken'] as String?;
-      if (parentToken == null) return;
-
-      await FirebaseFirestore.instance.collection('notifications').add({
-        'to': parentToken,
-        'parentId': parentId,
-        'studentId': studentId,
-        'topic': topic,
-        'tip': tip,
-        'title': 'Tu estudiante necesita apoyo',
-        'body': 'Ha consultado sobre "$topic". Toca para ver consejos.',
-        'timestamp': FieldValue.serverTimestamp(),
-        'sent': false,
-      });
-
-      debugPrint('Notificacion guardada para padre: $parentId');
+          .doc(user.uid)
+          .update({'fcmToken': token});
+      debugPrint('Token FCM guardado');
     } catch (e) {
-      debugPrint('Error guardando notificacion: $e');
+      debugPrint('Error guardando FCM token (no crítico): $e');
     }
   }
+
+  // ═══════════════════════════════════════════════
+  // LEGACY — No usar.
+  // notifyParent() fue eliminada porque:
+  // 1. Usaba linkedParentId que ya no existe.
+  // 2. Escribía en 'notifications' (create: false).
+  // 3. No usaba FCM correctamente.
+  // ═══════════════════════════════════════════════
 }

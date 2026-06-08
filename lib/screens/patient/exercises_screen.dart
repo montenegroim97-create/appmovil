@@ -101,6 +101,11 @@ class ExercisesScreen extends StatelessWidget {
                   .orderBy('dueDate')
                   .snapshots(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _ErrorTile(
+                    message: '${snapshot.error}',
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const _LoadingTile();
                 }
@@ -143,6 +148,11 @@ class ExercisesScreen extends StatelessWidget {
                   .limit(10)
                   .snapshots(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _ErrorTile(
+                    message: '${snapshot.error}',
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const _LoadingTile();
                 }
@@ -169,14 +179,29 @@ class ExercisesScreen extends StatelessWidget {
 
   // Marca la tarea como completada en Firestore
   Future<void> _markCompleted(String taskId, BuildContext context) async {
-    await FirebaseFirestore.instance
-        .collection('tasks')
-        .doc(taskId)
-        .update({
-      'status': 'completed',
-      'completedAt': FieldValue.serverTimestamp(),
-      'reviewed': false, // el psicólogo aún no la revisó
-    });
+    try {
+      await FirebaseFirestore.instance
+          .collection('tasks')
+          .doc(taskId)
+          .update({
+        'status': 'completed',
+        'completedAt': FieldValue.serverTimestamp(),
+        'reviewed': false,
+      });
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al completar: $e'),
+            backgroundColor: const Color(0xFFE24B4A),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)),
+          ),
+        );
+      }
+      return;
+    }
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -326,8 +351,11 @@ class _TaskCard extends StatelessWidget {
   };
 
   Future<void> _openTask(BuildContext context, Map<String, dynamic> data) async {
+    final taskId = doc.id;
     final type = data['type'] as String? ?? 'custom';
     final preset = data['preset'] as String?;
+    final requiresEvidence = data['evidence'] == true;
+    final title = data['title'] as String? ?? 'Actividad';
 
     // Tipos con pantalla interna de ejecución
     if (type == 'breathing' && preset != null) {
@@ -340,6 +368,9 @@ class _TaskCard extends StatelessWidget {
           ),
         );
         onComplete?.call();
+        if (context.mounted && requiresEvidence) {
+          await _offerEvidenceUpload(context, taskId, title);
+        }
         return;
       }
     }
@@ -354,6 +385,9 @@ class _TaskCard extends StatelessWidget {
           ),
         );
         onComplete?.call();
+        if (context.mounted && requiresEvidence) {
+          await _offerEvidenceUpload(context, taskId, title);
+        }
         return;
       }
     }
@@ -365,6 +399,9 @@ class _TaskCard extends StatelessWidget {
       if (uri != null && await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
         onComplete?.call();
+        if (context.mounted && requiresEvidence) {
+          await _offerEvidenceUpload(context, taskId, title);
+        }
         return;
       }
     }
@@ -375,15 +412,37 @@ class _TaskCard extends StatelessWidget {
     }
   }
 
+  /// Ofrece subir evidencia si no se ha subido aún (no bloqueante)
+  Future<void> _offerEvidenceUpload(BuildContext context, String taskId, String title) async {
+    final existing = await _evidenceUploaded(taskId);
+    if (existing) return;
+    if (!context.mounted) return;
+    final uploaded = await _uploadEvidenceDialog(context, taskId, title);
+    if (uploaded && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Evidencia guardada correctamente'),
+          backgroundColor: Color(0xFFB7D3C0),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   Future<void> _showCustomTaskDialog(
       BuildContext context, Map<String, dynamic> data) async {
+    final taskId = doc.id;
+    final requiresEvidence = data['evidence'] == true;
+    final title = data['title'] as String? ?? 'Actividad';
+    final alreadyHasEvidence = requiresEvidence && await _evidenceUploaded(taskId);
+
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          data['title'] as String? ?? 'Actividad',
+          title,
           style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -418,6 +477,42 @@ class _TaskCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (requiresEvidence && !alreadyHasEvidence) ...[
+              const SizedBox(height: 16),
+              const Divider(color: Color(0xFFE6E5E0), thickness: 1),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await _offerEvidenceUpload(context, taskId, title);
+                    if (context.mounted) {
+                      await _showCustomTaskDialog(context, data);
+                    }
+                  },
+                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  label: const Text('Subir evidencia'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1A1040),
+                    side: const BorderSide(color: Color(0xFFE0DEDB)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ],
+            if (requiresEvidence && alreadyHasEvidence) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(Icons.check_circle, size: 16, color: Color(0xFFB7D3C0)),
+                  SizedBox(width: 6),
+                  Text('Evidencia subida',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF50765D))),
+                ],
+              ),
+            ],
           ],
         ),
         actions: [
@@ -443,6 +538,39 @@ class _TaskCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Retorna true si ya existe al menos una evidencia para esta tarea
+  Future<bool> _evidenceUploaded(String taskId) async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('tasks')
+          .doc(taskId)
+          .collection('evidences')
+          .where('patientId', isEqualTo: FirebaseAuth.instance.currentUser?.uid)
+          .limit(1)
+          .get();
+      return snapshot.docs.isNotEmpty;
+    } catch (e) {
+      debugPrint('Error checking evidence: $e');
+      return false;
+    }
+  }
+
+  /// Muestra bottom sheet para subir evidencia (foto o archivo)
+  Future<bool> _uploadEvidenceDialog(
+      BuildContext context, String taskId, String title) async {
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => _EvidenceUploadSheet(
+        taskId: taskId,
+        taskTitle: title,
+      ),
+    );
+    return result ?? false;
   }
 
   String _formatDue(DateTime? due) {
@@ -674,6 +802,235 @@ class _EmptyTile extends StatelessWidget {
 }
 
 // ============================================================
+// WIDGET: Error de Firestore
+// ============================================================
+class _ErrorTile extends StatelessWidget {
+  final String message;
+  const _ErrorTile({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDE8E8),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline,
+              size: 24, color: Color(0xFFE24B4A)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFFE24B4A),
+                  fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// WIDGET: Bottom sheet de evidencia (texto — compatible plan free)
+// ============================================================
+class _EvidenceUploadSheet extends StatefulWidget {
+  final String taskId;
+  final String taskTitle;
+
+  const _EvidenceUploadSheet({
+    required this.taskId,
+    required this.taskTitle,
+  });
+
+  @override
+  State<_EvidenceUploadSheet> createState() => _EvidenceUploadSheetState();
+}
+
+class _EvidenceUploadSheetState extends State<_EvidenceUploadSheet> {
+  final _noteController = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveNote() async {
+    final note = _noteController.text.trim();
+    if (note.isEmpty) return;
+
+    setState(() => _saving = true);
+
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        if (mounted) Navigator.pop(context, false);
+        return;
+      }
+
+      await FirebaseFirestore.instance
+          .collection('tasks')
+          .doc(widget.taskId)
+          .collection('evidences')
+          .add({
+        'patientId': uid,
+        'note': note,
+        'type': 'text',
+        'uploadedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Evidencia guardada correctamente'),
+            backgroundColor: Color(0xFFB7D3C0),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al guardar: $e'),
+            backgroundColor: const Color(0xFFE24B4A),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0DEDB),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Evidencia de actividad',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1A1040),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.taskTitle,
+              style: const TextStyle(
+                  fontSize: 14, color: Color(0xFF888780)),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F3FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF7C5FE6)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Escribe una breve nota describiendo tu experiencia con esta actividad.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF5A5954), height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _noteController,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Ej: Completé el ejercicio de respiración por 5 minutos y me sentí más tranquilo...',
+                hintStyle: const TextStyle(color: Color(0xFFB4B2A9), fontSize: 13),
+                filled: true,
+                fillColor: const Color(0xFFF5F4F0),
+                contentPadding: const EdgeInsets.all(14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_saving)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(8),
+                  child: CircularProgressIndicator(color: Color(0xFFB7D3C0)),
+                ),
+              )
+            else ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _saveNote,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFB7D3C0),
+                    foregroundColor: const Color(0xFF1A1040),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  child: const Text('Guardar evidencia',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF888780),
+                    ),
+                    child: const Text('Saltar'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 // PANTALLA: Ejercicio de respiración animado (sin cambios)
 // ============================================================
 class BreathingExerciseScreen extends StatefulWidget {
@@ -697,8 +1054,13 @@ class _BreathingExerciseScreenState extends State<BreathingExerciseScreen>
   int _cyclesCompleted = 0;
   bool _isRunning = false;
 
-  List<Map<String, dynamic>> get _phases =>
-      List<Map<String, dynamic>>.from(widget.exercise['phases'] as List);
+  List<Map<String, dynamic>> get _phases {
+    final phases = widget.exercise['phases'];
+    if (phases is List) {
+      return List<Map<String, dynamic>>.from(phases);
+    }
+    return [];
+  }
 
   Map<String, dynamic> get _currentPhase => _phases[_phaseIndex];
 
@@ -711,7 +1073,7 @@ class _BreathingExerciseScreenState extends State<BreathingExerciseScreen>
     );
     _scaleAnim =
         Tween<double>(begin: 0.6, end: 1.0).animate(_animController);
-    _secondsLeft = _currentPhase['seconds'] as int;
+    _secondsLeft = (_currentPhase['seconds'] ?? 4) as int;
   }
 
   @override
@@ -734,7 +1096,7 @@ class _BreathingExerciseScreenState extends State<BreathingExerciseScreen>
 
   void _runPhase() {
     final phase = _currentPhase;
-    final seconds = phase['seconds'] as int;
+    final seconds = (phase['seconds'] ?? 4) as int;
     setState(() => _secondsLeft = seconds);
 
     _animController.duration = Duration(seconds: seconds);
@@ -769,7 +1131,7 @@ class _BreathingExerciseScreenState extends State<BreathingExerciseScreen>
     _animController.value = 0.6;
     setState(() {
       _phaseIndex = 0;
-      _secondsLeft = _phases[0]['seconds'] as int;
+      _secondsLeft = (_phases.isNotEmpty ? _phases[0]['seconds'] : 4) as int;
       _cyclesCompleted = 0;
       _isRunning = false;
     });
@@ -778,7 +1140,7 @@ class _BreathingExerciseScreenState extends State<BreathingExerciseScreen>
   @override
   Widget build(BuildContext context) {
     final phase = _currentPhase;
-    final phaseColor = phase['color'] as Color;
+    final phaseColor = phase['color'] as Color? ?? const Color(0xFF7C5FE6);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -857,7 +1219,7 @@ class _BreathingExerciseScreenState extends State<BreathingExerciseScreen>
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? (_phases[i]['color'] as Color)
+                      ? (_phases[i]['color'] as Color? ?? const Color(0xFF7C5FE6))
                       : const Color(0xFFD3D1C7),
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -914,8 +1276,13 @@ class _RelaxationExerciseScreenState
     extends State<RelaxationExerciseScreen> {
   int _currentStep = 0;
 
-  List<String> get _steps =>
-      List<String>.from(widget.exercise['steps'] as List);
+  List<String> get _steps {
+    final steps = widget.exercise['steps'];
+    if (steps is List) {
+      return List<String>.from(steps);
+    }
+    return [];
+  }
 
   bool get _isLastStep => _currentStep == _steps.length - 1;
   bool get _isCompleted => _currentStep >= _steps.length;

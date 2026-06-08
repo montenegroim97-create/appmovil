@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class SessionNotesScreen extends StatefulWidget {
   final String patientId;
@@ -55,10 +56,13 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
 
     setState(() => _isSaving = true);
 
+    final currentUser = FirebaseAuth.instance.currentUser;
+
     await FirebaseFirestore.instance
         .collection('session_notes')
         .add({
       'patientId': widget.patientId,
+      'psychologistId': currentUser?.uid ?? '',
       'observations': _observationsController.text.trim(),
       'evolution': _evolutionController.text.trim(),
       'agreements': _agreementsController.text.trim(),
@@ -132,130 +136,123 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 400),
-            curve: Curves.fastOutSlowIn,
-            height: _showForm ? null : 0,
-            child: _showForm
-                ? Container(
-                    margin: const EdgeInsets.fromLTRB(
-                        20, 0, 20, 16),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0EBFF),
-                      borderRadius:
-                          BorderRadius.circular(24),
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Nueva nota clínica',
-                            style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: _dark),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Estas notas son privadas y solo visibles para ti.',
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF6E6D66)),
-                          ),
-                          const SizedBox(height: 16),
-                          _noteField(
-                              'Observaciones',
-                              _observationsController,
-                              3),
-                          const SizedBox(height: 12),
-                          _noteField(
-                              'Evolución',
-                              _evolutionController,
-                              3),
-                          const SizedBox(height: 12),
-                          _noteField('Acuerdos',
-                              _agreementsController, 2),
-                          const SizedBox(height: 12),
-                          _noteField(
-                              'Objetivos',
-                              _goalsController,
-                              2),
-                          const SizedBox(height: 12),
-                          _noteField(
-                              'Comentarios clínicos',
-                              _commentsController,
-                              2),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: _isSaving
-                                  ? null
-                                  : _saveNote,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _dark,
-                                foregroundColor: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                        vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(
-                                            14)),
-                                elevation: 0,
+      body: _showForm
+          ? SingleChildScrollView(
+              padding: EdgeInsets.only(
+                left: 20, right: 20, top: 16,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0EBFF),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Nueva nota clínica',
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: _dark),
                               ),
-                              child: _isSaving
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child:
-                                          CircularProgressIndicator(
-                                              color:
-                                                  Colors.white,
-                                              strokeWidth: 2))
-                                  : const Text(
-                                      'Guardar nota',
-                                      style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight:
-                                              FontWeight.bold)),
-                            ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Estas notas son privadas y solo visibles para ti.',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF6E6D66)),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: _dark, size: 28),
+                          onPressed: () => setState(() => _showForm = false),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _noteField('Observaciones', _observationsController, 3),
+                    const SizedBox(height: 12),
+                    _noteField('Evolución', _evolutionController, 3),
+                    const SizedBox(height: 12),
+                    _noteField('Acuerdos', _agreementsController, 2),
+                    const SizedBox(height: 12),
+                    _noteField('Objetivos', _goalsController, 2),
+                    const SizedBox(height: 12),
+                    _noteField('Comentarios clínicos', _commentsController, 2),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _isSaving ? null : _saveNote,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _dark,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
+                        child: _isSaving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2))
+                            : const Text('Guardar nota',
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold)),
                       ),
                     ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
+                  ],
+                ),
+              ),
+            )
+          : StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('session_notes')
-                  .where('patientId',
-                      isEqualTo: widget.patientId)
+                  .where('patientId', isEqualTo: widget.patientId)
+                  .where('psychologistId', isEqualTo: FirebaseAuth.instance.currentUser?.uid)
                   .orderBy('createdAt', descending: true)
                   .snapshots(),
               builder: (context, snapshot) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(
-                        color: _sage),
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: Color(0xFFE24B4A)),
+                          const SizedBox(height: 16),
+                          const Text('Error de Firestore', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _dark)),
+                          const SizedBox(height: 8),
+                          Text('${snapshot.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Color(0xFF888780))),
+                        ],
+                      ),
+                    ),
                   );
                 }
 
-                if (!snapshot.hasData ||
-                    snapshot.data!.docs.isEmpty) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator(color: _sage));
+                }
+
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                   return Center(
                     child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
                           padding: const EdgeInsets.all(24),
@@ -264,147 +261,70 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black
-                                    .withValues(alpha: 0.03),
+                                color: Colors.black.withValues(alpha: 0.03),
                                 blurRadius: 20,
-                                offset:
-                                    const Offset(0, 10),
+                                offset: const Offset(0, 10),
                               ),
                             ],
                           ),
-                          child: const Text('📝',
-                              style: TextStyle(
-                                  fontSize: 48)),
+                          child: const Text('📝', style: TextStyle(fontSize: 48)),
                         ),
                         const SizedBox(height: 24),
-                        const Text(
-                          'Sin notas clínicas',
-                          style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: _dark),
-                        ),
+                        const Text('Sin notas clínicas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _dark)),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Las notas que registres aparecerán aquí.',
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF888780)),
-                        ),
+                        const Text('Las notas que registres aparecerán aquí.', style: TextStyle(fontSize: 14, color: Color(0xFF888780))),
                       ],
                     ),
                   );
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(
-                      20, 8, 20, 30),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
                   itemCount: snapshot.data!.docs.length,
                   itemBuilder: (context, index) {
-                    final doc =
-                        snapshot.data!.docs[index];
-                    final data =
-                        doc.data() as Map<String, dynamic>;
-                    final ts =
-                        data['createdAt'] as Timestamp?;
-                    final date =
-                        ts?.toDate() ?? DateTime.now();
+                    final doc = snapshot.data!.docs[index];
+                    final data = doc.data() as Map<String, dynamic>;
+                    final ts = data['createdAt'] as Timestamp?;
+                    final date = ts?.toDate() ?? DateTime.now();
 
                     return Container(
-                      margin: const EdgeInsets.only(
-                          bottom: 12),
-                      padding:
-                          const EdgeInsets.all(16),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius:
-                            BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: 0.03),
+                            color: Colors.black.withValues(alpha: 0.03),
                             blurRadius: 10,
-                            offset:
-                                const Offset(0, 4),
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             '${date.day}/${date.month}/${date.year} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color:
-                                    Color(0xFF888780),
-                                fontWeight:
-                                    FontWeight.w500),
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF888780), fontWeight: FontWeight.w500),
                           ),
                           const SizedBox(height: 8),
-                          if ((data['observations']
-                                      as String? ??
-                                  '')
-                              .isNotEmpty) ...[
-                            const Text('Observaciones',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight:
-                                        FontWeight.w600,
-                                    color: _dark)),
-                            Text(
-                              data['observations'] ??
-                                  '',
-                              style: const TextStyle(
-                                  fontSize: 14,
-                                  color:
-                                      Color(0xFF5A5954),
-                                  height: 1.5),
-                            ),
+                          if ((data['observations'] as String? ?? '').isNotEmpty) ...[
+                            const Text('Observaciones', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _dark)),
+                            Text(data['observations'] ?? '', style: const TextStyle(fontSize: 14, color: Color(0xFF5A5954), height: 1.5)),
                             const SizedBox(height: 8),
                           ],
-                          if ((data['evolution']
-                                      as String? ??
-                                  '')
-                              .isNotEmpty) ...[
-                            const Text('Evolución',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight:
-                                        FontWeight.w600,
-                                    color: _dark)),
-                            Text(
-                              data['evolution'] ?? '',
-                              style: const TextStyle(
-                                  fontSize: 14,
-                                  color:
-                                      Color(0xFF5A5954),
-                                  height: 1.5),
-                            ),
+                          if ((data['evolution'] as String? ?? '').isNotEmpty) ...[
+                            const Text('Evolución', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _dark)),
+                            Text(data['evolution'] ?? '', style: const TextStyle(fontSize: 14, color: Color(0xFF5A5954), height: 1.5)),
                             const SizedBox(height: 8),
                           ],
-                          if ((data['agreements']
-                                      as String? ??
-                                  '')
-                              .isNotEmpty)
-                            _noteLine(
-                                'Acuerdos',
-                                data['agreements']),
-                          if ((data['goals'] as String? ??
-                                  '')
-                              .isNotEmpty)
-                            _noteLine(
-                                'Objetivos',
-                                data['goals']),
-                          if ((data['clinicalComments']
-                                      as String? ??
-                                  '')
-                              .isNotEmpty)
-                            _noteLine(
-                                'Comentarios',
-                                data[
-                                    'clinicalComments']),
+                          if ((data['agreements'] as String? ?? '').isNotEmpty)
+                            _noteLine('Acuerdos', data['agreements']),
+                          if ((data['goals'] as String? ?? '').isNotEmpty)
+                            _noteLine('Objetivos', data['goals']),
+                          if ((data['clinicalComments'] as String? ?? '').isNotEmpty)
+                            _noteLine('Comentarios', data['clinicalComments']),
                         ],
                       ),
                     );
@@ -412,9 +332,6 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                 );
               },
             ),
-          ),
-        ],
-      ),
     );
   }
 

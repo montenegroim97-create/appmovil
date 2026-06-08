@@ -68,15 +68,19 @@ class _HomePatientScreenState extends State<HomePatientScreen> {
   Future<void> _loadUserData() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    final doc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
-    if (!mounted) return;
-    setState(() {
-      _userName = doc.data()?['displayName'] ??
-          user.email?.split('@')[0] ?? 'Paciente';
-    });
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      if (!mounted) return;
+      setState(() {
+        _userName = doc.data()?['displayName'] ??
+            user.email?.split('@')[0] ?? 'Paciente';
+      });
+    } catch (e) {
+      debugPrint('Error loading user data: $e');
+    }
   }
 
   // ✅ MIGRADO: verifica registro emocional del día
@@ -89,29 +93,39 @@ class _HomePatientScreenState extends State<HomePatientScreen> {
     final today = DateTime.now();
     final dateKey = '${today.year}-${today.month}-${today.day}';
 
-    final doc = await FirebaseFirestore.instance
-        .collection('emotion_records')
-        .doc('${user.uid}_$dateKey')
-        .get();
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('emotion_records')
+          .doc('${user.uid}_$dateKey')
+          .get();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (doc.exists) {
-      setState(() {
-        _todayEmotionData = doc.data();
-        _isLoadingEmotion = false;
-      });
-    } else {
-      // Redirige al registro emocional manual
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await Navigator.pushNamed(context, '/emotion-record');
-        _checkTodayEmotion();
-      });
+      if (doc.exists) {
+        setState(() {
+          _todayEmotionData = doc.data();
+          _isLoadingEmotion = false;
+        });
+      } else {
+        setState(() => _isLoadingEmotion = false);
+        // Redirige al registro emocional manual
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await Navigator.pushNamed(context, '/emotion-record');
+          _checkTodayEmotion();
+        });
+      }
+    } catch (e) {
+      debugPrint('Error al verificar emoción del día: $e');
+      if (mounted) setState(() => _isLoadingEmotion = false);
     }
   }
 
   Future<void> _signOut() async {
-    await FirebaseAuth.instance.signOut();
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (e) {
+      debugPrint('Error signing out: $e');
+    }
     if (!mounted) return;
     Navigator.pushReplacementNamed(context, '/splash');
   }
@@ -217,7 +231,8 @@ class _HomePatientScreenState extends State<HomePatientScreen> {
                       const SizedBox(width: 10),
                       _TopBarIcon(
                         icon: Icons.notifications_none_rounded,
-                        onTap: () {},
+                        onTap: () => Navigator.pushNamed(
+                            context, '/appointments-patient'),
                       ),
                       const SizedBox(width: 10),
                       _TopBarIcon(
@@ -334,7 +349,12 @@ class _HomePatientScreenState extends State<HomePatientScreen> {
                       ),
               ),
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 24),
+
+              // ---- PRÓXIMA CITA ----
+              _UpcomingAppointmentCard(),
+
+              const SizedBox(height: 24),
 
               // ---- ACCIONES ----
               const Text('¿Qué necesitas hoy?',
@@ -541,8 +561,34 @@ class _HomePatientScreenState extends State<HomePatientScreen> {
     if (user == null) return;
 
     try {
+      String? psychId;
+      try {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+        psychId = userDoc.data()?['psychologistId'] as String?;
+      } catch (_) {}
+
+      if (psychId == null || psychId.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+                'No tienes un psicólogo asignado. Solicita a tu psicólogo tu código de vinculación.'),
+            backgroundColor: const Color(0xFFF09595),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+        return;
+      }
+
       await FirebaseFirestore.instance.collection('alerts').add({
         'patientId': user.uid,
+        'psychologistId': psychId,
         'type': 'help_request',
         'message': 'El paciente ha solicitado apoyo urgente.',
         'timestamp': FieldValue.serverTimestamp(),
@@ -563,6 +609,17 @@ class _HomePatientScreenState extends State<HomePatientScreen> {
       );
     } catch (e) {
       debugPrint('Error enviando solicitud de ayuda: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al enviar solicitud: ${e.toString().replaceAll(RegExp(r'\[.*?\]'), '')}'),
+          backgroundColor: const Color(0xFFE24B4A),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 4),
+        ),
+      );
     }
   }
 
@@ -607,6 +664,153 @@ class _TopBarIcon extends StatelessWidget {
         ),
         child: Icon(icon, size: 20, color: const Color(0xFF1A1040)),
       ),
+    );
+  }
+}
+
+class _UpcomingAppointmentCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return const SizedBox.shrink();
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('appointments')
+          .where('patientId', isEqualTo: user.uid)
+          .where('dateTime', isGreaterThanOrEqualTo: Timestamp.now())
+          .orderBy('dateTime')
+          .limit(1)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox.shrink();
+        }
+        if (snapshot.hasError || !snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final doc = snapshot.data!.docs.first;
+        final data = doc.data() as Map<String, dynamic>;
+        final dateTs = data['dateTime'] as Timestamp?;
+        final date = dateTs?.toDate();
+        final status = data['status'] as String? ?? 'pending';
+        final modality = data['modality'] as String? ?? '';
+
+        if (date == null) return const SizedBox.shrink();
+
+        final dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+        final monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+                            'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+        final day = dayNames[date.weekday - 1];
+        final dayNum = date.day.toString();
+        final month = monthNames[date.month - 1];
+        final hour = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
+        String statusLabel;
+        Color statusColor;
+        switch (status) {
+          case 'confirmed':
+            statusLabel = 'Confirmada';
+            statusColor = const Color(0xFF50765D);
+            break;
+          case 'completed':
+            statusLabel = 'Completada';
+            statusColor = const Color(0xFF888780);
+            break;
+          case 'cancelled':
+            statusLabel = 'Cancelada';
+            statusColor = const Color(0xFFE24B4A);
+            break;
+          default:
+            statusLabel = 'Pendiente';
+            statusColor = const Color(0xFFFAC775);
+        }
+
+        return GestureDetector(
+          onTap: () => Navigator.pushNamed(context, '/appointments-patient'),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F6FF),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF85B7EB).withValues(alpha: 0.3), width: 1),
+            ),
+            child: Row(
+              children: [
+                // Fecha
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(dayNum,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold,
+                              color: Color(0xFF1A1040))),
+                      Text(month,
+                          style: const TextStyle(
+                              fontSize: 10, fontWeight: FontWeight.w600,
+                              color: Color(0xFF888780))),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('📅 Próxima cita',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF378ADD))),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(statusLabel,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: statusColor)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('$day $dayNum de $month — $hour',
+                          style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1A1040))),
+                      if (modality.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(modality == 'online' ? '💻 Online' : '🏥 Presencial',
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFF888780))),
+                      ],
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded,
+                    size: 20, color: Color(0xFF888780)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

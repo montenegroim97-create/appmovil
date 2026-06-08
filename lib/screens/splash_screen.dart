@@ -64,13 +64,15 @@ class _SplashScreenState extends State<SplashScreen>
           .doc(user.uid)
           .get();
       if (!mounted) return;
-      // ✅ MIGRADO: patient / psychologist
-      final role = doc.data()?['role'] ?? 'patient';
-      if (role == 'patient') {
-        Navigator.pushReplacementNamed(context, '/home-patient');
-      } else {
-        Navigator.pushReplacementNamed(context, '/dashboard-psychologist');
+      final role = doc.data()?['role'] as String?;
+      if (role != null) {
+        if (role == 'patient') {
+          Navigator.pushReplacementNamed(context, '/home-patient');
+        } else {
+          Navigator.pushReplacementNamed(context, '/dashboard-psychologist');
+        }
       }
+      // role == null: user doc sin role, mostrar botones
     }
   }
 
@@ -82,7 +84,25 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  void _selectRole(String role) {
+  void _selectRole(String role) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      // Ya autenticado pero sin role — actualizar doc y navegar
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .update({'role': role});
+      } catch (e) {
+        debugPrint('Error guardando role: $e');
+      }
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(
+        context,
+        role == 'patient' ? '/home-patient' : '/dashboard-psychologist',
+      );
+      return;
+    }
     Navigator.push(
       context,
       PageRouteBuilder(

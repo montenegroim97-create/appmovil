@@ -17,10 +17,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -28,15 +25,9 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -50,19 +41,51 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyC3eHMwKuioBs62IoEwQgP3zC09Qer_YhA',
-    appId: '1:292459724148:android:b1e4c5bf15facf86c78021',
-    messagingSenderId: '292459724148',
-    projectId: 'bridgemind-af9a0',
-    storageBucket: 'bridgemind-af9a0.firebasestorage.app',
+    apiKey: 'AIzaSyAUcgAxbQrgdFStHbSM4DEcJkzN1dKdzxE',
+    appId: '1:965309597597:android:6140c32332a437644a1174',
+    messagingSenderId: '965309597597',
+    projectId: 'bridgemind-e8d53',
+    storageBucket: 'bridgemind-e8d53.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyClKidvm-rLXFWGbCz-DRfVoIfhSeKehiU',
-    appId: '1:292459724148:ios:a9dde670dfbe11efc78021',
-    messagingSenderId: '292459724148',
-    projectId: 'bridgemind-af9a0',
-    storageBucket: 'bridgemind-af9a0.firebasestorage.app',
+    apiKey: 'AIzaSyAy6ThCv_SUli-84if3em7uP7WZ2sRP2zU',
+    appId: '1:965309597597:ios:d4120ebe81652c9e4a1174',
+    messagingSenderId: '965309597597',
+    projectId: 'bridgemind-e8d53',
+    storageBucket: 'bridgemind-e8d53.firebasestorage.app',
+    iosClientId: '965309597597-6d6teojmllbsr77ps29f96q7db0o70b0.apps.googleusercontent.com',
     iosBundleId: 'com.bridgemind.app.bridgemind',
   );
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyCRg2SEZPw_7d8Amwd_MmNLr1-K7EZJGD8',
+    appId: '1:965309597597:web:98bbe8b5abe0e4824a1174',
+    messagingSenderId: '965309597597',
+    projectId: 'bridgemind-e8d53',
+    authDomain: 'bridgemind-e8d53.firebaseapp.com',
+    storageBucket: 'bridgemind-e8d53.firebasestorage.app',
+    measurementId: 'G-VQ4CLS5G8B',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyAy6ThCv_SUli-84if3em7uP7WZ2sRP2zU',
+    appId: '1:965309597597:ios:d4120ebe81652c9e4a1174',
+    messagingSenderId: '965309597597',
+    projectId: 'bridgemind-e8d53',
+    storageBucket: 'bridgemind-e8d53.firebasestorage.app',
+    iosClientId: '965309597597-6d6teojmllbsr77ps29f96q7db0o70b0.apps.googleusercontent.com',
+    iosBundleId: 'com.bridgemind.app.bridgemind',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyCRg2SEZPw_7d8Amwd_MmNLr1-K7EZJGD8',
+    appId: '1:965309597597:web:80bec14dd9b365554a1174',
+    messagingSenderId: '965309597597',
+    projectId: 'bridgemind-e8d53',
+    authDomain: 'bridgemind-e8d53.firebaseapp.com',
+    storageBucket: 'bridgemind-e8d53.firebasestorage.app',
+    measurementId: 'G-QZ30CR8YG2',
+  );
+
 }

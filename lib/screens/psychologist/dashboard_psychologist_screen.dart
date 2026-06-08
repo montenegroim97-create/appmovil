@@ -197,6 +197,8 @@ class _SummaryStrip extends StatelessWidget {
           .where('role', isEqualTo: 'patient')
           .snapshots(),
       builder: (context, patientsSnap) {
+        if (patientsSnap.hasError) debugPrint('ERROR users stats: ${patientsSnap.error}');
+
         return StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('alerts')
@@ -204,6 +206,8 @@ class _SummaryStrip extends StatelessWidget {
               .where('read', isEqualTo: false)
               .snapshots(),
           builder: (context, alertsSnap) {
+            if (alertsSnap.hasError) debugPrint('ERROR alerts stats: ${alertsSnap.error}');
+
             return StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('tasks')
@@ -212,6 +216,7 @@ class _SummaryStrip extends StatelessWidget {
                   .where('reviewed', isEqualTo: false)
                   .snapshots(),
               builder: (context, tasksSnap) {
+                if (tasksSnap.hasError) debugPrint('ERROR tasks stats: ${tasksSnap.error}');
                 final patients = patientsSnap.data?.docs.length ?? 0;
                 final alerts = alertsSnap.data?.docs.length ?? 0;
                 final pending = tasksSnap.data?.docs.length ?? 0;
@@ -369,6 +374,24 @@ class _AlertsPreview extends StatelessWidget {
           .limit(3)
           .snapshots(),
       builder: (context, snapshot) {
+        debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+        debugPrint('Collection: alerts (preview)');
+        debugPrint('State: ${snapshot.connectionState}');
+        debugPrint('HasError: ${snapshot.hasError}');
+        debugPrint('Error: ${snapshot.error}');
+        debugPrint('HasData: ${snapshot.hasData}');
+        debugPrint('Docs: ${snapshot.data?.docs.length}');
+        debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+        debugPrint('================================');
+
+        if (snapshot.hasError) {
+          return _EmptyCard(
+            emoji: '⚠️',
+            title: 'Error al cargar alertas',
+            subtitle: '${snapshot.error}',
+          );
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const _LoadingCard();
         }
@@ -501,6 +524,24 @@ class _PatientsPreview extends StatelessWidget {
           .limit(4)
           .snapshots(),
       builder: (context, snapshot) {
+        debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+        debugPrint('Collection: users (preview)');
+        debugPrint('State: ${snapshot.connectionState}');
+        debugPrint('HasError: ${snapshot.hasError}');
+        debugPrint('Error: ${snapshot.error}');
+        debugPrint('HasData: ${snapshot.hasData}');
+        debugPrint('Docs: ${snapshot.data?.docs.length}');
+        debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+        debugPrint('================================');
+
+        if (snapshot.hasError) {
+          return _EmptyCard(
+            emoji: '⚠️',
+            title: 'Error al cargar pacientes',
+            subtitle: '${snapshot.error}',
+          );
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const _LoadingCard();
         }
@@ -675,6 +716,24 @@ class _AppointmentsPreview extends StatelessWidget {
           .limit(3)
           .snapshots(),
       builder: (context, snapshot) {
+        debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+        debugPrint('Collection: appointments (preview)');
+        debugPrint('State: ${snapshot.connectionState}');
+        debugPrint('HasError: ${snapshot.hasError}');
+        debugPrint('Error: ${snapshot.error}');
+        debugPrint('HasData: ${snapshot.hasData}');
+        debugPrint('Docs: ${snapshot.data?.docs.length}');
+        debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+        debugPrint('================================');
+
+        if (snapshot.hasError) {
+          return _EmptyCard(
+            emoji: '⚠️',
+            title: 'Error al cargar citas',
+            subtitle: '${snapshot.error}',
+          );
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const _LoadingCard();
         }
@@ -838,14 +897,6 @@ class _QuickActions extends StatelessWidget {
       'color': Color(0xFFEAF4EC),
       'shadow': Color(0xFFCDE2D4),
       'route': '/appointments',
-    },
-    {
-      'emoji': '📊',
-      'title': 'Seguimiento',
-      'subtitle': 'Ver emociones',
-      'color': Color(0xFFFFF8ED),
-      'shadow': Color(0xFFFFE8C4),
-      'route': '/patient-emotions',
     },
     {
       'emoji': '🔗',

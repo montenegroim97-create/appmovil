@@ -40,8 +40,12 @@ class CacheService {
   }
 
   static Future<void> clearUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_userKey);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_userKey);
+    } catch (e) {
+      debugPrint('Error clearing user cache: $e');
+    }
   }
 
   // =====================================================
@@ -124,10 +128,10 @@ class CacheService {
   }
 
   static void _navigateByRole(BuildContext context, String role) {
-    if (role == 'student') {
-      Navigator.pushReplacementNamed(context, '/home-student');
+    if (role == 'patient') {
+      Navigator.pushReplacementNamed(context, '/home-patient');
     } else {
-      Navigator.pushReplacementNamed(context, '/home-parent');
+      Navigator.pushReplacementNamed(context, '/dashboard-psychologist');
     }
   }
 
@@ -165,8 +169,12 @@ class CacheService {
   }
 
   static Future<void> clearMessages(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('chat_messages_$userId');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('chat_messages_$userId');
+    } catch (e) {
+      debugPrint('Error clearing messages: $e');
+    }
   }
 
   // =====================================================

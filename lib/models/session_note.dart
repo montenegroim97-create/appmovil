@@ -4,6 +4,7 @@ class SessionNote {
   static const String collection = 'session_notes';
 
   static const String kPatientId = 'patientId';
+  static const String kPsychologistId = 'psychologistId';
   static const String kObservations = 'observations';
   static const String kEvolution = 'evolution';
   static const String kAgreements = 'agreements';
@@ -13,6 +14,7 @@ class SessionNote {
 
   final String id;
   final String patientId;
+  final String psychologistId;
   final String observations;
   final String evolution;
   final String agreements;
@@ -23,6 +25,7 @@ class SessionNote {
   const SessionNote({
     required this.id,
     required this.patientId,
+    this.psychologistId = '',
     this.observations = '',
     this.evolution = '',
     this.agreements = '',
@@ -35,6 +38,7 @@ class SessionNote {
     return SessionNote(
       id: id,
       patientId: data[kPatientId] as String? ?? '',
+      psychologistId: data[kPsychologistId] as String? ?? '',
       observations: data[kObservations] as String? ?? '',
       evolution: data[kEvolution] as String? ?? '',
       agreements: data[kAgreements] as String? ?? '',
@@ -47,6 +51,7 @@ class SessionNote {
   Map<String, dynamic> toMap() {
     return {
       kPatientId: patientId,
+      kPsychologistId: psychologistId,
       kObservations: observations,
       kEvolution: evolution,
       kAgreements: agreements,

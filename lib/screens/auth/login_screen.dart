@@ -18,6 +18,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -28,8 +30,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // Textos según el rol
   String get _roleLabel =>
-      widget.role == 'student' ? 'estudiante' : 'padre / tutor';
-  String get _roleEmoji => widget.role == 'student' ? '🎒' : '👨‍👩‍👦';
+      widget.role == 'patient' ? 'paciente' : 'psicólogo';
+  String get _roleEmoji => widget.role == 'patient' ? '🧑‍💼' : '🧑‍⚕️';
 
   // Colores del tema calmado
   static const _sageGreen = Color(0xFFB7D3C0); // Verde Salvia principal
@@ -38,6 +40,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -70,6 +74,10 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
+      final firstName = _firstNameController.text.trim();
+      final lastName = _lastNameController.text.trim();
+      final displayName = '$firstName $lastName';
+
       final userCredential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
@@ -82,16 +90,18 @@ class _LoginScreenState extends State<LoginScreen> {
           .set({
         'role': widget.role,
         'email': _emailController.text.trim(),
+        'firstName': firstName,
+        'lastName': lastName,
+        'displayName': displayName,
         'createdAt': FieldValue.serverTimestamp(),
-        'displayName': '',
       });
 
       if (!mounted) return;
 
-      if (widget.role == 'student') {
-        Navigator.pushReplacementNamed(context, '/home-student');
+      if (widget.role == 'patient') {
+        Navigator.pushReplacementNamed(context, '/home-patient');
       } else {
-        Navigator.pushReplacementNamed(context, '/home-parent');
+        Navigator.pushReplacementNamed(context, '/dashboard-psychologist');
       }
     } on FirebaseAuthException catch (e) {
       setState(() => _errorMessage = _friendlyError(e.code));
@@ -156,6 +166,37 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 40),
+
+                // ── CAMPOS DE REGISTRO (nombre completo) ──────
+                if (_isRegister) ...[
+                  // ---- CAMPO NOMBRE ----
+                  _buildLabel('Nombre'),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _firstNameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: _inputDecoration('Tu nombre'),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty)
+                            ? 'Ingresa tu nombre'
+                            : null,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ---- CAMPO APELLIDO ----
+                  _buildLabel('Apellido'),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _lastNameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: _inputDecoration('Tu apellido'),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty)
+                            ? 'Ingresa tu apellido'
+                            : null,
+                  ),
+                  const SizedBox(height: 20),
+                ],
 
                 // ---- CAMPO EMAIL ----
                 _buildLabel('Correo electrónico'),

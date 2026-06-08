@@ -5,6 +5,8 @@ class AppUser {
 
   static const String kRole = 'role';
   static const String kEmail = 'email';
+  static const String kFirstName = 'firstName';
+  static const String kLastName = 'lastName';
   static const String kDisplayName = 'displayName';
   static const String kCreatedAt = 'createdAt';
   static const String kPsychologistId = 'psychologistId';
@@ -28,6 +30,8 @@ class AppUser {
   final String id;
   final String role;
   final String email;
+  final String firstName;
+  final String lastName;
   final String displayName;
   final Timestamp? createdAt;
   final String? psychologistId;
@@ -42,6 +46,8 @@ class AppUser {
     required this.id,
     required this.role,
     required this.email,
+    this.firstName = '',
+    this.lastName = '',
     this.displayName = '',
     this.createdAt,
     this.psychologistId,
@@ -58,6 +64,8 @@ class AppUser {
       id: id,
       role: data[kRole] as String? ?? '',
       email: data[kEmail] as String? ?? '',
+      firstName: data[kFirstName] as String? ?? '',
+      lastName: data[kLastName] as String? ?? '',
       displayName: data[kDisplayName] as String? ?? '',
       createdAt: data[kCreatedAt] as Timestamp?,
       psychologistId: data[kPsychologistId] as String?,
@@ -74,6 +82,8 @@ class AppUser {
     return {
       kRole: role,
       kEmail: email,
+      kFirstName: firstName,
+      kLastName: lastName,
       kDisplayName: displayName,
       kCreatedAt: createdAt ?? FieldValue.serverTimestamp(),
       if (psychologistId != null) kPsychologistId: psychologistId,
@@ -90,6 +100,8 @@ class AppUser {
     String? id,
     String? role,
     String? email,
+    String? firstName,
+    String? lastName,
     String? displayName,
     Timestamp? createdAt,
     String? psychologistId,
@@ -104,6 +116,8 @@ class AppUser {
       id: id ?? this.id,
       role: role ?? this.role,
       email: email ?? this.email,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
       displayName: displayName ?? this.displayName,
       createdAt: createdAt ?? this.createdAt,
       psychologistId: psychologistId ?? this.psychologistId,

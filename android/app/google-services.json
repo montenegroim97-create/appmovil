@@ -1,26 +1,36 @@
 {
   "project_info": {
-    "project_number": "292459724148",
-    "project_id": "bridgemind-af9a0",
-    "storage_bucket": "bridgemind-af9a0.firebasestorage.app"
+    "project_number": "965309597597",
+    "project_id": "bridgemind-e8d53",
+    "storage_bucket": "bridgemind-e8d53.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:292459724148:android:b1e4c5bf15facf86c78021",
+        "mobilesdk_app_id": "1:965309597597:android:6140c32332a437644a1174",
         "android_client_info": {
           "package_name": "com.bridgemind.app.bridgemind"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "965309597597-mu9knoiloph2brffh7uv805nhilk0tha.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyC3eHMwKuioBs62IoEwQgP3zC09Qer_YhA"
+          "current_key": "AIzaSyAUcgAxbQrgdFStHbSM4DEcJkzN1dKdzxE"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "965309597597-mu9knoiloph2brffh7uv805nhilk0tha.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

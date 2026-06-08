@@ -41,17 +41,34 @@ class _EmotionRecordScreenState extends State<EmotionRecordScreen> {
     {'label': 'Soledad',       'emoji': '🥺'},
   ];
 
-  // ✅ Desencadenantes comunes
-  final List<String> _triggers = [
-    'Situación familiar',
-    'Problemas en el trabajo / estudio',
-    'Conflicto con otra persona',
-    'Preocupación económica',
-    'Salud propia o de alguien cercano',
-    'Recuerdo o pensamiento',
-    'Sin causa aparente',
-    'Otro',
-  ];
+  // ✅ Emociones positivas (triggers de logro)
+  final List<String> _positiveEmotions = ['Alegría', 'Calma', 'Tranquilidad'];
+
+  // ✅ Triggers según tipo de emoción
+  List<String> _getTriggers(String? emotion) {
+    if (emotion != null && _positiveEmotions.contains(emotion)) {
+      return [
+        'Logro personal',
+        'Meta alcanzada',
+        'Reconocimiento o felicitación',
+        'Momento de calidad con alguien',
+        'Algo nuevo aprendido o descubierto',
+        'Buena noticia recibida',
+        'Sin causa aparente',
+        'Otro',
+      ];
+    }
+    return [
+      'Situación familiar',
+      'Problemas en el trabajo / estudio',
+      'Conflicto con otra persona',
+      'Preocupación económica',
+      'Salud propia o de alguien cercano',
+      'Recuerdo o pensamiento',
+      'Sin causa aparente',
+      'Otro',
+    ];
+  }
 
   @override
   void dispose() {
@@ -64,25 +81,41 @@ class _EmotionRecordScreenState extends State<EmotionRecordScreen> {
     setState(() => _isSaving = true);
 
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      setState(() => _isSaving = false);
+      return;
+    }
 
     final today = DateTime.now();
     final dateKey = '${today.year}-${today.month}-${today.day}';
 
     try {
-      // ✅ Guarda en colección emotion_records
-      await FirebaseFirestore.instance
-          .collection('emotion_records')
-          .doc('${user.uid}_$dateKey')
-          .set({
+      // Obtener psychologistId del paciente (si vinculado)
+      String? psychId;
+      try {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+        psychId = userDoc.data()?['psychologistId'] as String?;
+      } catch (_) {}
+
+      final recordData = {
         'patientId': user.uid,
+        'psychologistId': psychId ?? '',
         'emotion': _selectedEmotion,
         'intensity': _intensity,
         'trigger': _selectedTrigger ?? 'Sin causa aparente',
         'comment': _commentController.text.trim(),
         'timestamp': FieldValue.serverTimestamp(),
         'date': dateKey,
-      });
+      };
+
+      // ✅ Guarda en colección emotion_records (upsert con merge)
+      await FirebaseFirestore.instance
+          .collection('emotion_records')
+          .doc('${user.uid}_$dateKey')
+          .set(recordData, SetOptions(merge: true));
 
       // Marca el registro diario en users
       await FirebaseFirestore.instance
@@ -365,7 +398,7 @@ class _EmotionRecordScreenState extends State<EmotionRecordScreen> {
               style: TextStyle(fontSize: 14, color: Color(0xFF888780))),
           const SizedBox(height: 24),
 
-          ..._triggers.map((t) {
+          ..._getTriggers(_selectedEmotion).map((t) {
             final isSelected = _selectedTrigger == t;
             return GestureDetector(
               onTap: () => setState(() => _selectedTrigger = t),

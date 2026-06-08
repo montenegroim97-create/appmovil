@@ -49,65 +49,6 @@ class _PsychologistProfileScreenState
     });
   }
 
-  Future<void> _editDisplayName() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    final currentName = _userData?['displayName'] as String? ?? '';
-    final controller = TextEditingController(text: currentName);
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20)),
-        title: const Text('Editar nombre',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, color: _dark)),
-        content: TextField(
-          controller: controller,
-          textCapitalization: TextCapitalization.words,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'Tu nombre',
-            filled: true,
-            fillColor: const Color(0xFFF5F4F0),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar',
-                style: TextStyle(color: Color(0xFF888780))),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _sage,
-              foregroundColor: _dark,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (newName != null && newName.isNotEmpty && newName != currentName) {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .update({'displayName': newName});
-      if (!mounted) return;
-      _userData?['displayName'] = newName;
-      setState(() {});
-    }
-  }
-
   Future<void> _signOut() async {
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
@@ -117,9 +58,13 @@ class _PsychologistProfileScreenState
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final name = _userData?['displayName'] ??
-        user?.email?.split('@')[0] ??
-        'Psicólogo';
+    final firstName = _userData?['firstName'] as String? ?? '';
+    final lastName = _userData?['lastName'] as String? ?? '';
+    final name = (firstName.isNotEmpty || lastName.isNotEmpty)
+        ? '$firstName $lastName'
+        : (_userData?['displayName'] as String? ??
+            user?.email?.split('@')[0] ??
+            'Psicólogo');
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
@@ -186,23 +131,12 @@ class _PsychologistProfileScreenState
                           ),
                         ),
                         const SizedBox(height: 16),
-                        GestureDetector(
-                          onTap: _editDisplayName,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                name,
-                                style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: _dark),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.edit_rounded,
-                                  size: 16, color: Color(0xFF888780)),
-                            ],
-                          ),
+                        Text(
+                          name,
+                          style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: _dark),
                         ),
                         const SizedBox(height: 4),
                         Text(

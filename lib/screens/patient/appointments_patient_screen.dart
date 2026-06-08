@@ -33,6 +33,34 @@ class AppointmentsPatientScreen extends StatelessWidget {
             .orderBy('dateTime', descending: false)
             .snapshots(),
         builder: (context, snapshot) {
+          debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+          debugPrint('Collection: appointments');
+          debugPrint('State: ${snapshot.connectionState}');
+          debugPrint('HasError: ${snapshot.hasError}');
+          debugPrint('Error: ${snapshot.error}');
+          debugPrint('HasData: ${snapshot.hasData}');
+          debugPrint('Docs: ${snapshot.data?.docs.length}');
+          debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+          debugPrint('================================');
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline, size: 48, color: Color(0xFFE24B4A)),
+                    const SizedBox(height: 16),
+                    const Text('Error de Firestore', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1040))),
+                    const SizedBox(height: 8),
+                    Text('${snapshot.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Color(0xFF888780))),
+                  ],
+                ),
+              ),
+            );
+          }
+
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFFB7D3C0)),

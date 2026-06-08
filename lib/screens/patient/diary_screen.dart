@@ -85,35 +85,60 @@ class _DiaryScreenState extends State<DiaryScreen> {
     setState(() => _isSaving = true);
 
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      setState(() => _isSaving = false);
+      return;
+    }
 
-    // ── Colección migrada: journal_entries ──────────────────
-    await FirebaseFirestore.instance.collection('journal_entries').add({
-      'patientId': user.uid,           // era 'userId'
-      'text': _textController.text.trim(),
-      'sessionTag': _selectedTag ?? 'Reflexión libre',
-      'tagIndex': _tagIndex,
-      'timestamp': FieldValue.serverTimestamp(), // era DateTime.now()
-    });
+    // ── Obtener psychologistId (si vinculado) ───────────────
+    String? psychId;
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      psychId = userDoc.data()?['psychologistId'] as String?;
+    } catch (_) {}
 
-    _textController.clear();
-    setState(() {
-      _isSaving = false;
-      _showForm = false;
-      _selectedTag = null;
-    });
+    // ── Colección: journal_entries ──────────────────────────
+    try {
+      await FirebaseFirestore.instance.collection('journal_entries').add({
+        'patientId': user.uid,
+        'psychologistId': psychId ?? '',
+        'text': _textController.text.trim(),
+        'sessionTag': _selectedTag ?? 'Reflexión libre',
+        'tagIndex': _tagIndex,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Entrada guardada en tu diario'),
-        backgroundColor: _sageGreen,
-        behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      if (!mounted) return;
+      _textController.clear();
+      setState(() {
+        _isSaving = false;
+        _showForm = false;
+        _selectedTag = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Entrada guardada'),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    } catch (e) {
+      setState(() => _isSaving = false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al guardar: $e'),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
   }
 
   Future<void> _deleteEntry(String docId) async {
@@ -150,10 +175,23 @@ class _DiaryScreenState extends State<DiaryScreen> {
     );
 
     if (confirm == true) {
-      await FirebaseFirestore.instance
-          .collection('journal_entries')   // colección migrada
-          .doc(docId)
-          .delete();
+      try {
+        await FirebaseFirestore.instance
+            .collection('journal_entries')
+            .doc(docId)
+            .delete();
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al eliminar: $e'),
+            backgroundColor: const Color(0xFFE24B4A),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
     }
   }
 
@@ -363,6 +401,41 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   .orderBy('timestamp', descending: true)
                   .snapshots(),
               builder: (context, snapshot) {
+                debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+                debugPrint('Collection: journal_entries');
+                debugPrint('State: ${snapshot.connectionState}');
+                debugPrint('HasError: ${snapshot.hasError}');
+                debugPrint('Error: ${snapshot.error}');
+                debugPrint('HasData: ${snapshot.hasData}');
+                debugPrint('Docs: ${snapshot.data?.docs.length}');
+                debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+                debugPrint('================================');
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: Color(0xFFE24B4A)),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Error de Firestore',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _darkText),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${snapshot.error}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF888780)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
                   return const Center(

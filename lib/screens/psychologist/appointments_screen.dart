@@ -171,6 +171,38 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               .where('role', isEqualTo: 'patient')
                               .snapshots(),
                           builder: (context, snapshot) {
+                            debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+                            debugPrint('Collection: users (dropdown)');
+                            debugPrint('State: ${snapshot.connectionState}');
+                            debugPrint('HasError: ${snapshot.hasError}');
+                            debugPrint('Error: ${snapshot.error}');
+                            debugPrint('HasData: ${snapshot.hasData}');
+                            debugPrint('Docs: ${snapshot.data?.docs.length}');
+                            debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+                            debugPrint('================================');
+
+                            if (snapshot.hasError) {
+                              return Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Error al cargar pacientes',
+                                        style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+
                             final patients =
                                 snapshot.data?.docs ?? [];
                             return DropdownButtonFormField<String>(
@@ -332,6 +364,34 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   .orderBy('dateTime', descending: false)
                   .snapshots(),
               builder: (context, snapshot) {
+                debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+                debugPrint('Collection: appointments');
+                debugPrint('State: ${snapshot.connectionState}');
+                debugPrint('HasError: ${snapshot.hasError}');
+                debugPrint('Error: ${snapshot.error}');
+                debugPrint('HasData: ${snapshot.hasData}');
+                debugPrint('Docs: ${snapshot.data?.docs.length}');
+                debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+                debugPrint('================================');
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: Color(0xFFE24B4A)),
+                          const SizedBox(height: 16),
+                          const Text('Error de Firestore', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _dark)),
+                          const SizedBox(height: 8),
+                          Text('${snapshot.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Color(0xFF888780))),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
                   return const Center(

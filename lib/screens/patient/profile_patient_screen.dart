@@ -55,67 +55,103 @@ class _ProfilePatientScreenState extends State<ProfilePatientScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    final doc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
-
-    String? existingCode = doc.data()?['linkCode'];
-
-    if (existingCode == null || existingCode.isEmpty) {
-      existingCode = _generateCode(user.uid);
-
-      await FirebaseFirestore.instance
+    try {
+      debugPrint('[_loadOrGenerateCode] Step 1: reading user doc');
+      final doc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
-          .update({'linkCode': existingCode});
+          .get();
+      debugPrint('[_loadOrGenerateCode] Step 2: user doc exists=${doc.exists}');
 
-      // campo migrado: 'studentId' → 'patientId'
-      await FirebaseFirestore.instance
-          .collection('link_codes')
-          .doc(existingCode)
-          .set({
-        'patientId': user.uid,          // era 'studentId'
-        'createdAt': FieldValue.serverTimestamp(),
+      String? existingCode = doc.data()?['linkCode'];
+      debugPrint('[_loadOrGenerateCode] Step 3: existingCode=$existingCode');
+
+      if (existingCode != null && existingCode.isNotEmpty) {
+        debugPrint('[_loadOrGenerateCode] Step 4a: checking link_codes/$existingCode');
+        final codeDoc = await FirebaseFirestore.instance
+            .collection('link_codes')
+            .doc(existingCode)
+            .get();
+        debugPrint('[_loadOrGenerateCode] Step 5a: codeDoc exists=${codeDoc.exists}');
+        if (!codeDoc.exists) {
+          debugPrint('[_loadOrGenerateCode] Step 6a: recreating link_codes doc');
+          await FirebaseFirestore.instance
+              .collection('link_codes')
+              .doc(existingCode)
+              .set({
+            'patientId': user.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          debugPrint('[_loadOrGenerateCode] Step 7a: recreating done');
+        }
+      } else {
+        debugPrint('[_loadOrGenerateCode] Step 4b: generating new code');
+        existingCode = _generateCode(user.uid);
+        debugPrint('[_loadOrGenerateCode] Step 5b: newCode=$existingCode');
+
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .update({'linkCode': existingCode});
+        debugPrint('[_loadOrGenerateCode] Step 6b: user doc updated');
+
+        await FirebaseFirestore.instance
+            .collection('link_codes')
+            .doc(existingCode)
+            .set({
+          'patientId': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        debugPrint('[_loadOrGenerateCode] Step 7b: link_codes doc created');
+      }
+
+      if (!mounted) return;
+      debugPrint('[_loadOrGenerateCode] Step 8: setting _linkCode=$existingCode');
+      setState(() {
+        _linkCode = existingCode!;
+        _loading = false;
       });
+      debugPrint('[_loadOrGenerateCode] Done');
+    } catch (e) {
+      debugPrint('[_loadOrGenerateCode] ERROR: $e');
+      debugPrint('[_loadOrGenerateCode] Stack: ${StackTrace.current}');
+      if (mounted) setState(() => _loading = false);
     }
-
-    if (!mounted) return;
-    setState(() {
-      _linkCode = existingCode!;
-      _loading = false;
-    });
   }
 
-  // ── Carga datos del psicólogo vinculado ──────────────────
   Future<void> _loadPsychologistInfo() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    final patientDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
+    try {
+      final patientDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
 
-    final psychId = patientDoc.data()?['psychologistId'] as String?;
+      final psychId = patientDoc.data()?['psychologistId'] as String?;
 
-    if (psychId == null || psychId.isEmpty) {
+      if (psychId == null || psychId.isEmpty) {
+        if (!mounted) return;
+        setState(() => _loadingPsych = false);
+        return;
+      }
+
+      final psychDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(psychId)
+          .get();
+
       if (!mounted) return;
-      setState(() => _loadingPsych = false);
-      return;
+      setState(() {
+        _psychologistName = psychDoc.data()?['displayName'] as String?;
+        _psychologistEmail = psychDoc.data()?['email'] as String?;
+        _loadingPsych = false;
+      });
+    } catch (e) {
+      debugPrint('Error loading psychologist info: $e');
+      if (mounted) setState(() => _loadingPsych = false);
     }
-
-    final psychDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(psychId)
-        .get();
-
-    if (!mounted) return;
-    setState(() {
-      _psychologistName = psychDoc.data()?['displayName'] as String?;
-      _psychologistEmail = psychDoc.data()?['email'] as String?;
-      _loadingPsych = false;
-    });
   }
 
   String _generateCode(String uid) {
@@ -129,35 +165,59 @@ class _ProfilePatientScreenState extends State<ProfilePatientScreen> {
 
     setState(() => _loading = true);
 
-    // Elimina el código anterior
-    await FirebaseFirestore.instance
-        .collection('link_codes')
-        .doc(_linkCode)
-        .delete();
+    debugPrint('[_regenerateCode] _linkCode=$_linkCode');
 
-    final newCode = ((DateTime.now().millisecondsSinceEpoch ~/ 1000) %
-                900000 +
-            100000)
-        .toString();
+    try {
+      if (_linkCode.isEmpty) {
+        debugPrint('[_regenerateCode] _linkCode is empty, skipping delete');
+      } else {
+        await FirebaseFirestore.instance
+            .collection('link_codes')
+            .doc(_linkCode)
+            .delete();
+        debugPrint('[_regenerateCode] old code deleted');
+      }
 
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .update({'linkCode': newCode});
+      final newCode = ((DateTime.now().millisecondsSinceEpoch ~/ 1000) %
+                  900000 +
+              100000)
+          .toString();
+      debugPrint('[_regenerateCode] newCode=$newCode');
 
-    await FirebaseFirestore.instance
-        .collection('link_codes')
-        .doc(newCode)
-        .set({
-      'patientId': user.uid,            // campo migrado
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .update({'linkCode': newCode});
+      debugPrint('[_regenerateCode] user doc updated');
 
-    if (!mounted) return;
-    setState(() {
-      _linkCode = newCode;
-      _loading = false;
-    });
+      await FirebaseFirestore.instance
+          .collection('link_codes')
+          .doc(newCode)
+          .set({
+        'patientId': user.uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      debugPrint('[_regenerateCode] link_codes doc created');
+
+      if (!mounted) return;
+      setState(() {
+        _linkCode = newCode;
+        _loading = false;
+      });
+      debugPrint('[_regenerateCode] Done');
+    } catch (e) {
+      debugPrint('[_regenerateCode] ERROR: $e');
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al regenerar: ${e.toString().substring(0, 80)}'),
+            backgroundColor: const Color(0xFFA32D2D),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   void _copyCode() {
@@ -176,7 +236,11 @@ class _ProfilePatientScreenState extends State<ProfilePatientScreen> {
   }
 
   Future<void> _signOut() async {
-    await FirebaseAuth.instance.signOut();
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (e) {
+      debugPrint('Error signing out: $e');
+    }
     if (!mounted) return;
     Navigator.pushReplacementNamed(context, '/splash');
   }

@@ -41,58 +41,61 @@ class _ChatTherapistScreenState extends State<ChatTherapistScreen> {
     super.dispose();
   }
 
-  // Busca o crea el chat entre paciente y psicólogo
   Future<void> _initChat() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-
-    // Buscar el psicólogo vinculado
-    final userDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
-
-    final linkedPsychologistId =
-        userDoc.data()?['linkedPsychologistId'] as String?;
-
-    if (linkedPsychologistId == null) {
+    if (user == null) {
       if (mounted) setState(() => _isLoading = false);
       return;
     }
 
-    // Obtener nombre del psicólogo
-    final psychDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(linkedPsychologistId)
-        .get();
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
 
-    final psychName = psychDoc.data()?['displayName'] as String? ??
-        psychDoc.data()?['email']?.split('@')[0] ?? 'Psicólogo';
+      final linkedPsychologistId =
+          userDoc.data()?['psychologistId'] as String?;
 
-    // Crear ID de chat único (ordenado para consistencia)
-    final ids = [user.uid, linkedPsychologistId]..sort();
-    final chatId = ids.join('_');
+      if (linkedPsychologistId == null) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
 
-    // Crear documento de chat si no existe
-    final chatRef =
-        FirebaseFirestore.instance.collection('messages').doc(chatId);
-    final chatDoc = await chatRef.get();
-    if (!chatDoc.exists) {
-      await chatRef.set({
-        'participants': [user.uid, linkedPsychologistId],
-        'createdAt': FieldValue.serverTimestamp(),
-        'lastMessage': '',
-        'lastMessageAt': FieldValue.serverTimestamp(),
+      final psychDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(linkedPsychologistId)
+          .get();
+
+      final psychName = psychDoc.data()?['displayName'] as String? ??
+          psychDoc.data()?['email']?.split('@')[0] ?? 'Psicólogo';
+
+      final ids = [user.uid, linkedPsychologistId]..sort();
+      final chatId = ids.join('_');
+
+      final chatRef =
+          FirebaseFirestore.instance.collection('messages').doc(chatId);
+      final chatDoc = await chatRef.get();
+      if (!chatDoc.exists) {
+        await chatRef.set({
+          'participants': [user.uid, linkedPsychologistId],
+          'createdAt': FieldValue.serverTimestamp(),
+          'lastMessage': '',
+          'lastMessageAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _chatId = chatId;
+        _psychologistId = linkedPsychologistId;
+        _psychologistName = psychName;
+        _isLoading = false;
       });
+    } catch (e) {
+      debugPrint('Error inicializando chat: $e');
+      if (mounted) setState(() => _isLoading = false);
     }
-
-    if (!mounted) return;
-    setState(() {
-      _chatId = chatId;
-      _psychologistId = linkedPsychologistId;
-      _psychologistName = psychName;
-      _isLoading = false;
-    });
   }
 
   Future<void> _sendMessage() async {
@@ -102,6 +105,7 @@ class _ChatTherapistScreenState extends State<ChatTherapistScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
+    try {
     _inputController.clear();
 
     final messageData = {
@@ -129,6 +133,9 @@ class _ChatTherapistScreenState extends State<ChatTherapistScreen> {
     });
 
     _scrollToBottom();
+    } catch (e) {
+      debugPrint('Error enviando mensaje: $e');
+    }
   }
 
   void _scrollToBottom() {
@@ -208,6 +215,34 @@ class _ChatTherapistScreenState extends State<ChatTherapistScreen> {
                             .orderBy('timestamp', descending: false)
                             .snapshots(),
                         builder: (context, snapshot) {
+                          debugPrint('===== FIRESTORE DIAGNOSTIC =====');
+                          debugPrint('Collection: messages/chat');
+                          debugPrint('State: ${snapshot.connectionState}');
+                          debugPrint('HasError: ${snapshot.hasError}');
+                          debugPrint('Error: ${snapshot.error}');
+                          debugPrint('HasData: ${snapshot.hasData}');
+                          debugPrint('Docs: ${snapshot.data?.docs.length}');
+                          debugPrint('UserUID: ${FirebaseAuth.instance.currentUser?.uid}');
+                          debugPrint('================================');
+
+                          if (snapshot.hasError) {
+                            return Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.error_outline, size: 48, color: Color(0xFFE24B4A)),
+                                    const SizedBox(height: 16),
+                                    const Text('Error de Firestore', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _dark)),
+                                    const SizedBox(height: 8),
+                                    Text('${snapshot.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Color(0xFF888780))),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
                             return const Center(

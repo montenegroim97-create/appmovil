@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class EmotionHistoryScreen extends StatefulWidget {
   final String patientId;
@@ -62,9 +63,11 @@ class _EmotionHistoryScreenState extends State<EmotionHistoryScreen> {
   }
 
   Future<void> _loadEmotionHistory() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
     final snapshot = await FirebaseFirestore.instance
         .collection('emotion_records')
         .where('patientId', isEqualTo: widget.patientId)
+        .where('psychologistId', isEqualTo: uid)
         .orderBy('timestamp', descending: true)
         .limit(30)
         .get();
